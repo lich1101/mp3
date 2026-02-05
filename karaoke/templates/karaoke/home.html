@@ -1,0 +1,78 @@
+{% extends 'karaoke/base.html' %}
+
+{% block title %}Karaoke với Phân tích Nhạc lý{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header>
+        <h1><i class="fas fa-music"></i> Karaoke với Phân tích Nhạc lý</h1>
+        <p class="subtitle">Upload bài hát và tận hưởng karaoke với nhịp và nhạc lý</p>
+    </header>
+
+    <div class="actions">
+        <a href="{% url 'karaoke:upload' %}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Upload Bài Hát Mới
+        </a>
+    </div>
+
+    <div class="songs-list">
+        <h2><i class="fas fa-list"></i> Danh sách bài hát</h2>
+        {% if songs %}
+            <div class="songs-grid">
+                {% for song in songs %}
+                    <div class="song-card">
+                        <div class="song-info">
+                            <h3><i class="fas fa-music"></i> {{ song.title }}</h3>
+                            <div class="song-meta">
+                                <span><i class="fas fa-tachometer-alt"></i> Tempo: {{ song.tempo|floatformat:0 }} BPM</span>
+                                <span><i class="fas fa-key"></i> Key: {{ song.key|default:"Chưa phân tích" }}</span>
+                                <span><i class="fas fa-clock"></i> Nhịp: {{ song.time_signature }}</span>
+                                <span><i class="fas fa-hourglass-half"></i> Thời lượng: {{ song.duration|floatformat:0 }}s</span>
+                            </div>
+                        </div>
+                        <div class="song-actions">
+                            <a href="{% url 'karaoke:play' song.id %}" class="btn btn-play">
+                                <i class="fas fa-play"></i> Phát
+                            </a>
+                            <button class="btn btn-delete" onclick="deleteSong({{ song.id }}, '{{ song.title }}')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <i class="fas fa-inbox"></i>
+                <p>Chưa có bài hát nào. Hãy upload bài hát đầu tiên của bạn!</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function deleteSong(songId, songTitle) {
+    if (confirm(`Bạn có chắc chắn muốn xóa bài hát "${songTitle}"?`)) {
+        fetch(`/delete/${songId}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json',
+            },
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Lỗi: ' + (data.error || 'Không thể xóa bài hát'));
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Đã xảy ra lỗi khi xóa bài hát');
+        });
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,234 @@
+{% extends 'karaoke/base.html' %}
+
+{% block title %}Upload Bài Hát - Karaoke{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header>
+        <h1><i class="fas fa-upload"></i> Upload Bài Hát</h1>
+        <a href="{% url 'karaoke:home' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Quay lại
+        </a>
+    </header>
+
+    <div class="upload-form-container">
+        <!-- Progress Bar -->
+        <div id="uploadProgress" class="upload-progress" style="display: none;">
+            <div class="progress-header">
+                <h3><i class="fas fa-spinner fa-spin"></i> Đang xử lý...</h3>
+                <span id="progressPercent">0%</span>
+            </div>
+            <div class="progress-bar-container">
+                <div id="progressBar" class="progress-bar"></div>
+            </div>
+            <div class="progress-status">
+                <span id="progressStatus">Đang upload file...</span>
+            </div>
+        </div>
+
+        <!-- Error Alert -->
+        <div id="errorAlert" class="alert alert-error" style="display: none;">
+            <i class="fas fa-exclamation-circle"></i> <span id="errorMessage"></span>
+        </div>
+
+        <!-- Upload Form -->
+        <form id="uploadForm" method="post" enctype="multipart/form-data" class="upload-form">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="title"><i class="fas fa-heading"></i> Tên bài hát:</label>
+                <input type="text" id="title" name="title" placeholder="Nhập tên bài hát" required>
+            </div>
+
+            <!-- Upload Method Selection -->
+            <div class="form-group">
+                <label><i class="fas fa-upload"></i> Phương thức upload:</label>
+                <div class="upload-method-tabs">
+                    <button type="button" class="method-tab active" data-method="file">
+                        <i class="fas fa-file-audio"></i> Upload File
+                    </button>
+                    <button type="button" class="method-tab" data-method="url">
+                        <i class="fas fa-link"></i> Từ YouTube/TikTok
+                    </button>
+                </div>
+            </div>
+
+            <!-- File Upload -->
+            <div id="fileUploadGroup" class="form-group upload-method-content">
+                <label for="audio_file"><i class="fas fa-file-audio"></i> File âm thanh (MP3, WAV, etc.):</label>
+                <input type="file" id="audio_file" name="audio_file" accept="audio/*">
+                <small>Hỗ trợ các định dạng: MP3, WAV, FLAC, M4A</small>
+            </div>
+
+            <!-- URL Upload -->
+            <div id="urlUploadGroup" class="form-group upload-method-content" style="display: none;">
+                <label for="url"><i class="fas fa-link"></i> Link YouTube hoặc TikTok:</label>
+                <input type="url" id="url" name="url" placeholder="https://www.youtube.com/watch?v=... hoặc https://www.tiktok.com/...">
+                <small>Dán link YouTube hoặc TikTok để tự động tải về</small>
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="auto_extract_lyrics" name="auto_extract_lyrics" checked>
+                    <strong><i class="fas fa-robot"></i> Tự động trích xuất lời bài hát từ audio</strong>
+                </label>
+                <small>Hệ thống sẽ tự động nhận diện lời bài hát từ file audio (hỗ trợ nhiều ngôn ngữ)</small>
+            </div>
+
+            <div class="form-group" id="language-group">
+                <label for="language"><i class="fas fa-language"></i> Ngôn ngữ (để trống để tự động phát hiện):</label>
+                <select id="language" name="language">
+                    <option value="">Tự động phát hiện</option>
+                    <option value="vi">Tiếng Việt</option>
+                    <option value="en">Tiếng Anh</option>
+                    <option value="zh">Tiếng Trung</option>
+                    <option value="ja">Tiếng Nhật</option>
+                    <option value="ko">Tiếng Hàn</option>
+                    <option value="th">Tiếng Thái</option>
+                </select>
+                <small>Chọn ngôn ngữ để tăng độ chính xác khi trích xuất lời</small>
+            </div>
+
+            <div class="form-group" id="manual-lyrics-group">
+                <label for="lyrics"><i class="fas fa-align-left"></i> Hoặc nhập lời bài hát thủ công (tùy chọn):</label>
+                <textarea id="lyrics" name="lyrics" rows="10" placeholder="Nhập lời bài hát, mỗi dòng một câu&#10;Ví dụ:&#10;Đây là câu đầu tiên&#10;Đây là câu thứ hai&#10;..."></textarea>
+                <small>Mỗi dòng là một câu. Hệ thống sẽ tự động đồng bộ với nhạc.</small>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-large" id="submitBtn">
+                <i class="fas fa-rocket"></i> Upload và Phân tích
+            </button>
+            <small style="display: block; margin-top: 10px; color: var(--text-secondary);">
+                <i class="fas fa-info-circle"></i> Lưu ý: Quá trình phân tích có thể mất vài phút tùy vào độ dài file audio
+            </small>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Toggle upload method
+    const methodTabs = document.querySelectorAll('.method-tab');
+    const fileUploadGroup = document.getElementById('fileUploadGroup');
+    const urlUploadGroup = document.getElementById('urlUploadGroup');
+    const audioFileInput = document.getElementById('audio_file');
+    const urlInput = document.getElementById('url');
+
+    methodTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            methodTabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            
+            const method = tab.dataset.method;
+            if (method === 'file') {
+                fileUploadGroup.style.display = 'block';
+                urlUploadGroup.style.display = 'none';
+                audioFileInput.required = true;
+                urlInput.required = false;
+            } else {
+                fileUploadGroup.style.display = 'none';
+                urlUploadGroup.style.display = 'block';
+                audioFileInput.required = false;
+                urlInput.required = true;
+            }
+        });
+    });
+
+    // Toggle manual lyrics
+    const autoExtractCheckbox = document.getElementById('auto_extract_lyrics');
+    const manualLyricsGroup = document.getElementById('manual-lyrics-group');
+    
+    function toggleManualLyrics() {
+        if (autoExtractCheckbox.checked) {
+            manualLyricsGroup.style.opacity = '0.6';
+            manualLyricsGroup.querySelector('textarea').disabled = true;
+        } else {
+            manualLyricsGroup.style.opacity = '1';
+            manualLyricsGroup.querySelector('textarea').disabled = false;
+        }
+    }
+    
+    autoExtractCheckbox.addEventListener('change', toggleManualLyrics);
+    toggleManualLyrics();
+
+    // Handle form submission with progress
+    const uploadForm = document.getElementById('uploadForm');
+    const progressDiv = document.getElementById('uploadProgress');
+    const progressBar = document.getElementById('progressBar');
+    const progressPercent = document.getElementById('progressPercent');
+    const progressStatus = document.getElementById('progressStatus');
+    const errorAlert = document.getElementById('errorAlert');
+    const errorMessage = document.getElementById('errorMessage');
+    const submitBtn = document.getElementById('submitBtn');
+
+    uploadForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        // Hide error
+        errorAlert.style.display = 'none';
+        
+        // Show progress
+        progressDiv.style.display = 'block';
+        uploadForm.style.display = 'none';
+        submitBtn.disabled = true;
+        
+        // Reset progress
+        updateProgress(0, 'Đang chuẩn bị...');
+        
+        const formData = new FormData(uploadForm);
+        
+        try {
+            // Simulate progress for better UX
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                if (progress < 90) {
+                    progress += 5;
+                    updateProgress(progress, getProgressMessage(progress));
+                }
+            }, 500);
+            
+            const response = await fetch('/upload/', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}'
+                }
+            });
+            
+            clearInterval(progressInterval);
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                updateProgress(100, 'Hoàn thành! Đang chuyển hướng...');
+                setTimeout(() => {
+                    window.location.href = data.redirect_url;
+                }, 500);
+            } else {
+                throw new Error(data.error || 'Có lỗi xảy ra');
+            }
+        } catch (error) {
+            clearInterval(progressInterval);
+            errorMessage.textContent = error.message;
+            errorAlert.style.display = 'block';
+            progressDiv.style.display = 'none';
+            uploadForm.style.display = 'block';
+            submitBtn.disabled = false;
+        }
+    });
+    
+    function updateProgress(percent, status) {
+        progressBar.style.width = percent + '%';
+        progressPercent.textContent = Math.round(percent) + '%';
+        progressStatus.textContent = status;
+    }
+    
+    function getProgressMessage(percent) {
+        if (percent < 20) return 'Đang upload file...';
+        if (percent < 40) return 'Đang tải file audio...';
+        if (percent < 60) return 'Đang phân tích nhạc lý...';
+        if (percent < 80) return 'Đang trích xuất lời bài hát...';
+        if (percent < 95) return 'Đang xử lý dữ liệu...';
+        return 'Gần hoàn thành...';
+    }
+</script>
+{% endblock %}

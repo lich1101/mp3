@@ -1,0 +1,151 @@
+{% extends 'karaoke/base.html' %}
+{% load static %}
+
+{% block title %}{{ song.title }} - Karaoke{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'karaoke/css/karaoke.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container karaoke-container">
+    <header class="karaoke-header">
+        <h1><i class="fas fa-music"></i> {{ song.title }}</h1>
+        <div class="header-actions">
+            <a href="{% url 'karaoke:home' %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Quay lại
+            </a>
+            <button class="btn btn-delete" onclick="deleteSong({{ song.id }}, '{{ song.title }}')">
+                <i class="fas fa-trash"></i> Xóa
+            </button>
+        </div>
+    </header>
+
+    <!-- Thông tin nhạc lý -->
+    <div class="music-theory-panel">
+        <h2><i class="fas fa-chart-bar"></i> Phân tích Nhạc lý</h2>
+        <div class="theory-grid">
+            <div class="theory-item">
+                <span class="theory-label"><i class="fas fa-tachometer-alt"></i> Tempo:</span>
+                <span class="theory-value">{{ song.tempo|floatformat:0 }} BPM</span>
+            </div>
+            <div class="theory-item">
+                <span class="theory-label"><i class="fas fa-key"></i> Giọng (Key):</span>
+                <span class="theory-value">{{ song.key|default:"Chưa xác định" }}</span>
+            </div>
+            <div class="theory-item">
+                <span class="theory-label"><i class="fas fa-clock"></i> Nhịp:</span>
+                <span class="theory-value">{{ song.time_signature }}</span>
+            </div>
+            <div class="theory-item">
+                <span class="theory-label"><i class="fas fa-hourglass-half"></i> Thời lượng:</span>
+                <span class="theory-value">{{ song.duration|floatformat:0 }} giây</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Player và Karaoke -->
+    <div class="player-section">
+        <audio id="audioPlayer" controls>
+            <source src="{{ song.audio_file.url }}" type="audio/mpeg">
+            Trình duyệt của bạn không hỗ trợ audio.
+        </audio>
+        
+        <div class="player-controls">
+            <button id="playBtn" class="btn btn-play">
+                <i class="fas fa-play"></i> Phát
+            </button>
+            <button id="pauseBtn" class="btn btn-pause">
+                <i class="fas fa-pause"></i> Tạm dừng
+            </button>
+            <button id="stopBtn" class="btn btn-stop">
+                <i class="fas fa-stop"></i> Dừng
+            </button>
+        </div>
+    </div>
+
+    <!-- Hiển thị karaoke -->
+    <div class="karaoke-display">
+        <div id="karaokeLyrics" class="lyrics-container">
+            {% if lyrics_timing_sorted %}
+                {% for item in lyrics_timing_sorted %}
+                    <div class="lyrics-line" data-start="{{ item.start }}" data-end="{{ item.end }}">
+                        {{ item.line }}
+                    </div>
+                {% endfor %}
+            {% elif song.lyrics_timing %}
+                {% for item in song.lyrics_timing %}
+                    <div class="lyrics-line" data-start="{{ item.start }}" data-end="{{ item.end }}">
+                        {{ item.line }}
+                    </div>
+                {% endfor %}
+            {% elif song.lyrics %}
+                {% for line in song.lyrics.splitlines %}
+                    {% if line.strip %}
+                        <div class="lyrics-line">
+                            {{ line }}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            {% else %}
+                <div class="no-lyrics">
+                    <i class="fas fa-info-circle"></i>
+                    Chưa có lời bài hát. Vui lòng thêm lời trong phần upload.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Hiển thị nhịp và hợp âm -->
+    <div class="beats-chords-panel">
+        <div class="beats-section">
+            <h3><i class="fas fa-drum"></i> Nhịp (Beats)</h3>
+            <div id="beatsVisualization" class="beats-visualization">
+                <!-- Sẽ được render bằng JavaScript -->
+            </div>
+        </div>
+        
+        <div class="chords-section">
+            <h3><i class="fas fa-guitar"></i> Hợp âm (Chords)</h3>
+            <div id="chordsDisplay" class="chords-display">
+                <!-- Sẽ được render bằng JavaScript -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dữ liệu JSON cho JavaScript -->
+<script>
+    const songData = {
+        beats: {{ beats_json|safe }},
+        chords: {{ chords_json|safe }},
+        lyricsTiming: {{ lyrics_timing_json|safe }},
+        duration: {{ song.duration|default:0 }}
+    };
+    
+    function deleteSong(songId, songTitle) {
+        if (confirm(`Bạn có chắc chắn muốn xóa bài hát "${songTitle}"?`)) {
+            fetch(`/delete/${songId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/json',
+                },
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    window.location.href = '{% url "karaoke:home" %}';
+                } else {
+                    alert('Lỗi: ' + (data.error || 'Không thể xóa bài hát'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Đã xảy ra lỗi khi xóa bài hát');
+            });
+        }
+    }
+</script>
+<script src="{% static 'karaoke/js/karaoke.js' %}"></script>
+{% endblock %}
